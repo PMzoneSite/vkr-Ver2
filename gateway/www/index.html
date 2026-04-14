@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Изолированные среды разработки</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; background: #0b1020; color: #e8ecff; }
+      header { padding: 16px 20px; background: #0f1733; border-bottom: 1px solid rgba(255,255,255,.08); display:flex; gap:12px; align-items:center; }
+      header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+      main { padding: 20px; max-width: 980px; margin: 0 auto; }
+      .card { background: #0f1733; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 16px; }
+      .row { display:flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+      label { font-size: 12px; opacity: .9; display:block; margin-bottom:6px; }
+      select, button, input { background: #0b1020; color:#e8ecff; border:1px solid rgba(255,255,255,.12); border-radius:10px; padding:10px 12px; }
+      button { background: #3a6cff; border-color: rgba(58,108,255,.65); cursor:pointer; font-weight: 600; }
+      button:disabled { opacity: .6; cursor:not-allowed; }
+      .muted { opacity: .8; font-size: 12px; }
+      .list { margin-top: 12px; display:grid; gap: 10px; }
+      .item { padding: 12px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); display:flex; justify-content:space-between; gap:12px; }
+      a { color:#9bb6ff; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .danger { color: #ff9a9a; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Учебные контейнерные среды</h1>
+      <span class="muted">Prototype</span>
+    </header>
+    <main>
+      <div class="card">
+        <div class="row">
+          <div>
+            <label>Имя студента (для прототипа)</label>
+            <input id="student" placeholder="например, ivanov" value="student1" />
+          </div>
+          <div>
+            <label>Задание</label>
+            <select id="assignment"></select>
+          </div>
+          <div>
+            <label>Язык</label>
+            <select id="language">
+              <option value="python">Python</option>
+              <option value="cpp">C++</option>
+            </select>
+          </div>
+          <div>
+            <button id="create">Создать среду</button>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:10px;">
+          После создания откроется IDE в браузере. Если IDE не открылась, посмотрите ссылку внизу.
+        </div>
+        <div id="out" class="list"></div>
+      </div>
+
+      <p class="muted" style="margin-top:14px;">
+        API: <code>/api/</code>. IDE открывается на <code>http://localhost:&lt;port&gt;</code> (порт выдаётся автоматически).
+      </p>
+    </main>
+
+    <script>
+      const elAssignment = document.getElementById('assignment');
+      const elCreate = document.getElementById('create');
+      const elOut = document.getElementById('out');
+
+      async function api(path, opts) {
+        const res = await fetch('/api' + path, { headers: { 'content-type': 'application/json' }, ...opts });
+        if (!res.ok) throw new Error(await res.text());
+        return await res.json();
+      }
+
+      function addLine(html) {
+        const div = document.createElement('div');
+        div.className = 'item';
+        div.innerHTML = html;
+        elOut.prepend(div);
+      }
+
+      async function loadAssignments() {
+        const data = await api('/assignments');
+        elAssignment.innerHTML = '';
+        for (const a of data.assignments) {
+          const opt = document.createElement('option');
+          opt.value = a.id;
+          opt.textContent = `${a.title} (${a.id})`;
+          elAssignment.appendChild(opt);
+        }
+      }
+
+      elCreate.addEventListener('click', async () => {
+        elCreate.disabled = true;
+        try {
+          const student = document.getElementById('student').value.trim();
+          const assignmentId = elAssignment.value;
+          const language = document.getElementById('language').value;
+          const data = await api('/workspaces', { method: 'POST', body: JSON.stringify({ student, assignmentId, language }) });
+          addLine(`<div><div><b>Создано:</b> <code>${data.workspaceId}</code></div><div class="muted">${data.message}</div></div><div><a href="${data.ideUrl}" target="_blank" rel="noreferrer">Открыть IDE</a></div>`);
+          window.open(data.ideUrl, '_blank');
+        } catch (e) {
+          addLine(`<div class="danger"><b>Ошибка:</b> ${String(e)}</div><div></div>`);
+        } finally {
+          elCreate.disabled = false;
+        }
+      });
+
+      loadAssignments().catch(e => addLine(`<div class="danger"><b>Ошибка загрузки заданий:</b> ${String(e)}</div><div></div>`));
+    </script>
+  </body>
+</html>
+

@@ -1,0 +1,51 @@
+services:
+  gateway:
+    build:
+      context: ./gateway
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - appnet
+
+  ide-python-image:
+    build:
+      context: ./images/ide-python
+    image: diplom-ide-python:latest
+    entrypoint: ["true"]
+    networks:
+      - appnet
+
+  ide-cpp-image:
+    build:
+      context: ./images/ide-cpp
+    image: diplom-ide-cpp:latest
+    entrypoint: ["true"]
+    networks:
+      - appnet
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      - PORT=3000
+      - ASSIGNMENTS_REPO_PATH=/data/assignments-repo
+      - WORKSPACES_ROOT=/data/workspaces
+      - DOCKER_NETWORK=appnet
+      - IDE_BASE_IMAGE_PREFIX=diplom-ide-
+      - IDE_INTERNAL_PORT=3000
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - assignments_repo:/data/assignments-repo
+      - workspaces_data:/data/workspaces
+    networks:
+      - appnet
+
+volumes:
+  assignments_repo:
+  workspaces_data:
+
+networks:
+  appnet:
+    name: appnet
